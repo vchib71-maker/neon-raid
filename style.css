@@ -53,8 +53,9 @@ h1 span { color: #ff2d6f; text-shadow: 0 0 18px #ff2d6f; }
 #hitmark i:nth-child(3) { top: 30px; left: 0; height: 4px; width: 18px; } #hitmark i:nth-child(4) { top: 30px; right: 0; height: 4px; width: 18px; }
 #hud .fire { box-shadow: 0 0 25px rgba(255,45,111,.7); }
 /* Landscape (phone tircha pakad ke) */
-#rotate { position: absolute; inset: 0; background: rgba(5,6,15,.92); display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; font-size: 22px; font-weight: 800; text-align: center; padding: 20px; pointer-events: auto; }
-#rotate .icon { font-size: 70px; animation: rot 1.6s infinite ease-in-out; }
+#rotate { position: absolute; left: 50%; top: 30%; transform: translateX(-50%); background: rgba(5,6,15,.8); border-radius: 14px; display: none; flex-direction: column; align-items: center; gap: 6px; font-size: 16px; font-weight: 800; text-align: center; padding: 12px 18px; pointer-events: none; animation: fadeout 6s forwards; }
+@keyframes fadeout { 0%,80% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+#rotate .icon { font-size: 40px; animation: rot 1.6s infinite ease-in-out; }
 @keyframes rot { 0%,30% { transform: rotate(0); } 60%,100% { transform: rotate(-90deg); } }
 @media (orientation: portrait) { #hud.playing #rotate { display: flex; } }
 @media (orientation: landscape) {
