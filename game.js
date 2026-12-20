@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { GUNS } from './guns.js?v=7';
-import { initAudio, sfx } from './audio.js?v=7';
-import { Net } from './net.js?v=7';
+import { GUNS } from './guns.js?v=9';
+import { initAudio, sfx } from './audio.js?v=9';
+import { Net } from './net.js?v=9';
 
 // ---------------- Settings ----------------
 const BLOODS = [
@@ -19,6 +19,13 @@ function vibrate(ms) { if (S.vib && navigator.vibrate) navigator.vibrate(ms); }
 // ---------------- DOM ----------------
 const $ = (id) => document.getElementById(id);
 const hud = $('hud');
+// Upar ek bada message (error ya info) jo hamesha dikhe
+function toast(msg, bad = true) {
+  const t = $('toast'); t.textContent = msg; t.className = bad ? 'bad' : ''; t.style.display = 'block';
+  clearTimeout(toast.tm); toast.tm = setTimeout(() => t.style.display = 'none', 4500);
+}
+addEventListener('error', (e) => toast('Error: ' + e.message));
+addEventListener('unhandledrejection', (e) => toast('Error: ' + (e.reason?.message || e.reason)));
 
 // ---------------- Three.js ----------------
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -652,7 +659,8 @@ function renderLobby() {
 }
 function validName() {
   const n = $('pname').value.trim();
-  if (n.length < 8 || n.length > 20) { $('mpNote').textContent = 'Player name must be 8 to 20 characters.'; return null; }
+  if (n.length < 8 || n.length > 20) { toast('Player name must be 8 to 20 characters (now ' + n.length + ').'); $('pname').classList.add('err'); $('pname').focus(); return null; }
+  $('pname').classList.remove('err');
   localStorage.nr_name = n; return n;
 }
 function setupNet() {
@@ -673,15 +681,16 @@ $('btnCreate').onclick = async () => {
     const net = setupNet(); await net.create();
     MP.players.set(net.id, { id: net.id, name: myName(), team: 'red', cls: cls.id, kills: 0, deaths: 0, score: 0 });
     MP.mode = 'ffa'; $('mpNote').textContent = ''; showScreen('lobby'); broadcastLobby();
-  } catch (e) { $('mpNote').textContent = 'Error: ' + e.message; MP.net = null; }
+  } catch (e) { toast('Error: ' + e.message); $('mpNote').textContent = 'Error: ' + e.message; MP.net = null; }
 };
 $('btnJoin').onclick = async () => {
   if (!validName()) return; initAudio();
   const code = $('joinCode').value.trim().toUpperCase();
-  if (code.length !== 6) { $('mpNote').textContent = 'Enter the 6-letter room code.'; return; }
+  if (code.length !== 6) { toast('Enter the 6-letter room code.'); return; }
+  if (typeof Peer === 'undefined') { toast('Network files did not load. Check internet and refresh.'); return; }
   $('mpNote').textContent = 'Joining room...';
   try { const net = setupNet(); await net.join(code); $('mpNote').textContent = ''; showScreen('lobby'); renderLobby(); }
-  catch (e) { $('mpNote').textContent = e.message; MP.net?.close(); MP.net = null; }
+  catch (e) { toast(e.message); $('mpNote').textContent = e.message; MP.net?.close(); MP.net = null; }
 };
 $('btnShare').onclick = () => {
   const link = location.origin + location.pathname + '?room=' + MP.net.code;

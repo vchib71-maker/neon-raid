@@ -5,13 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#05060f">
 <title>Neon Raid AR</title>
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
 </script>
 </head>
 <body>
+<div id="toast"></div>
 <!-- Start screen -->
 <div id="start" class="screen">
   <h1>NEON <span>RAID</span></h1>
@@ -26,6 +27,7 @@
   <div class="mpbox">
     <div class="label">PLAY WITH FRIENDS</div>
     <input id="pname" maxlength="20" placeholder="Player name (8 to 20 characters)">
+    <div class="note" style="font-size:12px;margin-top:-4px">Name: 8 to 20 characters</div>
     <button id="btnCreate" class="big">CREATE ROOM</button>
     <div class="joinrow"><input id="joinCode" maxlength="6" placeholder="ROOM CODE"><button id="btnJoin" class="big">JOIN</button></div>
     <div id="mpNote" class="note"></div>
@@ -104,6 +106,6 @@
     <button id="closeSettings" class="big">CLOSE</button>
   </div>
 </div>
-<script type="module" src="game.js?v=7"></script>
+<script type="module" src="game.js?v=9"></script>
 </body>
 </html>

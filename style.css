@@ -106,3 +106,7 @@ input { width: 100%; padding: 14px; border-radius: 12px; border: 2px solid #2233
 .prow.red { border-left-color: #ff3344; } .prow.blue { border-left-color: #3388ff; }
 #timer { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); font-size: 22px; font-weight: 900; text-shadow: 0 0 6px #000; }
 #killfeed { position: absolute; top: 120px; right: 14px; text-align: right; font-size: 13px; font-weight: 700; text-shadow: 0 0 6px #000; }
+#toast { display: none; position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 9999; max-width: 92vw; padding: 12px 18px; border-radius: 12px; background: #14305a; color: #fff; font-weight: 800; text-align: center; box-shadow: 0 6px 24px rgba(0,0,0,.6); pointer-events: none; }
+#toast.bad { background: #b0122f; }
+input.err { border-color: #ff3344; box-shadow: 0 0 10px #ff3344; }
+.cls.on { border-color: #33f2ff; box-shadow: 0 0 12px #33f2ff; background: #0f2a45; }
