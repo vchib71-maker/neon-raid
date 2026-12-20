@@ -16,10 +16,14 @@
   <h1>NEON <span>RAID</span></h1>
   <p class="tag">AR laser tag. Aapka phone hi aapki gun hai.</p>
   <p class="tag" style="color:#ffcc33">Phone ko tircha (landscape) pakad ke khelo</p>
+  <div id="profile" class="note"></div>
+  <div class="label">Apni class choose karo</div>
+  <div id="classes"></div>
+  <div id="classDesc" class="note"></div>
   <button id="btnAR" class="big">AR ME KHELO</button>
   <button id="btnPractice" class="big ghost">Bina AR practice (laptop/test)</button>
   <p id="arNote" class="note"></p>
-  <ul class="rules">
+  <ul class="rules hide-small">
     <li>Room me jagah khaali karo, cheezon se door raho.</li>
     <li>Phone ko dheere ghumao taaki floor scan ho.</li>
     <li>Drones ko crosshair me laao aur FIRE dabao.</li>
@@ -31,8 +35,8 @@
   <div id="flash"></div>
   <div id="dmg"></div>
   <div id="top">
-    <div id="hpBar"><div id="hpFill"></div><span id="hpText">100 HP</span></div>
-    <div id="scoreBox"><div id="score">SCORE 0</div><div id="wave">WAVE 1</div></div>
+    <div id="hpBar"><div id="hpFill"></div><div id="shieldFill"></div><span id="hpText">100 HP</span></div>
+    <div id="scoreBox"><div id="score">SCORE 0</div><div id="wave">WAVE 1</div><canvas id="radar" width="120" height="120"></canvas></div>
   </div>
   <button id="btnSettings" class="pill">SETTINGS</button>
   <button id="btnExit" class="pill">EXIT</button>
@@ -46,6 +50,10 @@
     <button id="next" class="sq">&gt;</button>
   </div>
   <button id="reload" class="pill big2">RELOAD</button>
+  <button id="ability" class="pill">ABILITY</button>
+  <button id="wallBtn" class="pill">WALL x2</button>
+  <button id="strike" class="pill hidden">AIRSTRIKE</button>
+  <div id="effects"></div>
   <button id="fire" class="fire">FIRE</button>
   <button id="fire2" class="fire small">FIRE</button>
   <div id="rotate"><div class="icon">📱</div><div>Phone ko tircha (landscape) karo</div><div style="font-size:15px;opacity:.8">Gun ki tarah dono haath se pakdo</div></div>

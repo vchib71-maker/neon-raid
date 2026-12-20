@@ -69,8 +69,18 @@ let mode = null; // 'ar' | 'practice'
 let floorY = null; // AR me mila floor ka height
 
 // ---------------- Game state ----------------
+const CLASSES = [
+  { id: 'Assault', hp: 100, ability: 'RAGE', cd: 30, dur: 8, desc: '8 sec double fire speed' },
+  { id: 'Tank', hp: 150, ability: 'SHIELD', cd: 35, dur: 5, desc: '5 sec koi damage nahi' },
+  { id: 'Sniper', hp: 80, ability: 'FOCUS', cd: 30, dur: 8, desc: '8 sec zoom + 2x damage' },
+  { id: 'Medic', hp: 90, ability: 'HEAL', cd: 30, dur: 0, desc: '+40 HP turant' },
+  { id: 'Hacker', hp: 90, ability: 'JAMMER', cd: 40, dur: 6, desc: '6 sec dushman goli nahi chala sakte' },
+  { id: 'Scout', hp: 70, ability: 'GHOST', cd: 35, dur: 5, desc: '5 sec dushman ko dikhoge nahi' },
+];
+let cls = CLASSES[Math.min(+(localStorage.nr_class ?? 0), CLASSES.length - 1)];
 const G = {
-  hp: 100, maxHp: 100, dead: false, respawnAt: 0,
+  hp: 100, maxHp: 100, dead: false, respawnAt: 0, shield: 0,
+  abilityReady: 0, abilityUntil: 0, dblUntil: 0, infUntil: 0, streak: 0, strikeReady: false, walls: [], wallsLeft: 2, radarPings: [],
   score: 0, kills: 0, wave: 1, killsThisWave: 0,
   gun: Math.min(+(localStorage.nr_gun ?? 16), GUNS.length - 1),
   ammo: GUNS.map(g => g.magazine), reloadEnd: 0, nextShot: 0, trigger: false,
@@ -172,9 +182,13 @@ function updateDrones(dt) {
     d.core.material.color.set(t < d.flashUntil ? 0xffffff : t < d.frozenUntil ? 0xb3f2ff : d.color);
     d.spin.rotation.x += dt * 3; d.spin.rotation.y += dt * 2;
     d.halo.material.opacity = .6 + Math.sin(t * 6 + d.seed) * .3;
-    if (t >= d.nextShot && !G.dead) {
+    const jammed = cls.id === 'Hacker' && t < G.abilityUntil;
+    if (t >= d.nextShot && !G.dead && !jammed) {
       d.nextShot = t + (2.5 + Math.random() * 2) / slow;
-      const hit = Math.random() < d.hit;
+      G.radarPings.push({ d, until: t + .6 });
+      let hit = Math.random() < d.hit && !(cls.id === 'Scout' && t < G.abilityUntil);
+      const wall = wallBetween(d.g.position, camPos);
+      if (wall) { hit = false; beam(d.g.position.clone(), wall.point, 0xff2626, .02, .12); sfx.enemyShot(); hitWall(wall.w, wall.point); continue; }
       const aim = camPos.clone().add(hit ? new THREE.Vector3(0, -.15, 0) : new THREE.Vector3().randomDirection().multiplyScalar(.7));
       beam(d.g.position.clone(), aim, 0xff2626, .02, .12); sfx.enemyShot();
       if (hit) takeDamage(d.dmg);
@@ -187,11 +201,13 @@ function updateDrones(dt) {
 }
 function damageDrone(d, amount, point) {
   if (d.hp <= 0) return;
+  const t0 = now(); if (t0 < G.dblUntil) amount *= 2; if (cls.id === 'Sniper' && t0 < G.abilityUntil) amount *= 2;
   d.hp -= amount; d.flashUntil = now() + .06; splash(point, bloodColor(), 12, .035); hitMarker(false); sfx.hit();
   if (d.hp <= 0) {
     splash(d.g.position, bloodColor(), d.boss ? 120 : 45, d.boss ? .1 : .06); ring(d.g.position.clone(), d.color, d.boss ? 3 : 1.2); hitMarker(true); sfx.kill();
     scene.remove(d.g); G.drones = G.drones.filter(x => x !== d);
-    G.kills++; G.score += d.boss ? 1000 : 100; G.killsThisWave++;
+    G.kills++; G.score += d.boss ? 1000 : 100; G.killsThisWave++; G.streak++; addXP(d.boss ? 200 : 20);
+    if (G.streak >= 5 && !G.strikeReady) { G.strikeReady = true; banner('AIRSTRIKE READY!'); sfx.wave(); }
     if (G.killsThisWave >= 4 + G.wave * 2) {
       G.killsThisWave = 0; G.wave++; banner('WAVE ' + G.wave); sfx.wave();
       if (G.wave % 5 === 0) { banner('BOSS AA GAYA!'); makeDrone(pickSpawn(true), true); }
@@ -202,6 +218,9 @@ function damageDrone(d, amount, point) {
 // ---------------- Player ----------------
 function takeDamage(n) {
   if (G.dead) return;
+  if (cls.id === 'Tank' && now() < G.abilityUntil) { hitMarkerBlock(); return; }
+  if (G.shield > 0) { const a = Math.min(G.shield, n); G.shield -= a; n -= a; if (n <= 0) { sfx.hit(); return; } }
+  G.streak = 0;
   G.hp = Math.max(0, G.hp - n);
   if (G.hp <= 0) { G.dead = true; G.respawnAt = now() + 5; G.trigger = false; vibrate(5000); sfx.death(); $('dead').classList.remove('hidden'); return; }
   vibrate(300); sfx.hurt(); $('dmg').style.opacity = .8;
@@ -213,7 +232,8 @@ function tryFire() {
   const t = now(), g = gun();
   if (G.dead || G.reloadEnd || t < G.nextShot) return;
   if (G.ammo[G.gun] <= 0) { reload(); return; }
-  G.nextShot = t + 1 / g.fireRate; G.ammo[G.gun]--;
+  const rage = cls.id === 'Assault' && t < G.abilityUntil ? 2 : 1;
+  G.nextShot = t + 1 / (g.fireRate * rage); if (t >= G.infUntil) G.ammo[G.gun]--;
   const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camQuat), up = new THREE.Vector3(0, 1, 0).applyQuaternion(camQuat);
   const muzzle = camPos.clone().addScaledVector(right, .06).addScaledVector(up, -.08).addScaledVector(camDir, .15);
   const targets = G.drones.map(d => d.g);
@@ -244,13 +264,94 @@ function applyHit(g, d, point) {
     if (next) { beam(point, next.g.position.clone(), g.color, .015, .12); damageDrone(next, g.damage * .7, next.g.position.clone()); }
   } else if (d) damageDrone(d, g.damage, point);
 }
+// AR cover walls
+const wallMat = new THREE.MeshBasicMaterial({ color: 0x33f2ff, transparent: true, opacity: .28, side: THREE.DoubleSide, depthWrite: false });
+const wallEdgeMat = new THREE.LineBasicMaterial({ color: 0x33f2ff });
+function placeWall() {
+  if (G.wallsLeft <= 0 || G.dead) { banner('Walls khatam'); return; }
+  const fwd = camDir.clone(); fwd.y = 0; if (fwd.lengthSq() < .01) return; fwd.normalize();
+  const geo = new THREE.PlaneGeometry(1.4, 1.6);
+  const m = new THREE.Mesh(geo, wallMat.clone());
+  m.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), wallEdgeMat));
+  m.position.copy(camPos).addScaledVector(fwd, 1.4);
+  m.position.y = (floorY !== null ? floorY : camPos.y - 1.4) + .8;
+  m.lookAt(camPos.x, m.position.y, camPos.z);
+  scene.add(m); G.walls.push({ m, hp: 3 }); G.wallsLeft--; sfx.power(); banner('WALL LAGI (' + G.wallsLeft + ' bachi)');
+}
+const wallRay = new THREE.Raycaster();
+function wallBetween(a, b) {
+  if (!G.walls.length) return null;
+  const dir = b.clone().sub(a), len = dir.length(); wallRay.set(a, dir.normalize()); wallRay.far = len;
+  const h = wallRay.intersectObjects(G.walls.map(w => w.m), false)[0];
+  return h ? { w: G.walls.find(w => w.m === h.object), point: h.point } : null;
+}
+function hitWall(w, point) {
+  splash(point, 0x33f2ff, 15, .04); w.hp--; w.m.material.opacity = .1 + w.hp * .06;
+  if (w.hp <= 0) { ring(w.m.position.clone(), 0x33f2ff, 1.5); scene.remove(w.m); G.walls = G.walls.filter(x => x !== w); banner('WALL TOOT GAYI'); }
+}
+// Airstrike: 5 kills bina mare
+function airstrike() {
+  if (!G.strikeReady || G.dead) return;
+  G.strikeReady = false; G.streak = 0;
+  ray.set(camPos, camDir); ray.far = 30;
+  const h = ray.intersectObjects(G.drones.map(d => d.g), true)[0];
+  const p = h ? h.point : camPos.clone().addScaledVector(camDir, 4);
+  beam(p.clone().add(new THREE.Vector3(0, 8, 0)), p, 0xffaa00, .08, .3);
+  setTimeout(() => {
+    explosion(p, 3.5, 0xff8800); vibrate(400);
+    for (const o of [...G.drones]) if (o.g.position.distanceTo(p) <= 3.5) damageDrone(o, 400, o.g.position.clone());
+  }, 300);
+  banner('AIRSTRIKE!');
+}
+// Class ability
+function useAbility() {
+  const t = now(); if (G.dead || t < G.abilityReady) return;
+  G.abilityReady = t + cls.cd; G.abilityUntil = t + cls.dur;
+  if (cls.id === 'Medic') { G.hp = Math.min(G.maxHp, G.hp + 40); ring(camPos.clone().addScaledVector(camDir, .6), 0x33ff66, 1); }
+  if (cls.id === 'Tank') ring(camPos.clone().addScaledVector(camDir, .6), 0x33f2ff, 2);
+  banner(cls.ability + '!'); sfx.power(); vibrate(100);
+}
+// XP aur level (phone me save)
+function addXP(n) {
+  const xp = +(localStorage.nr_xp || 0) + n; localStorage.nr_xp = xp;
+  const lvl = Math.floor(Math.sqrt(xp / 50)) + 1;
+  if (lvl > +(localStorage.nr_lvl || 1)) { localStorage.nr_lvl = lvl; banner('LEVEL UP! ' + lvl); sfx.wave(); }
+  localStorage.nr_best = Math.max(+(localStorage.nr_best || 0), G.score);
+}
+// Radar
+const radarCtx = () => $('radar').getContext('2d');
+function drawRadar() {
+  const c = radarCtx(), W = 120, R = 56, range = 8, t = now();
+  c.clearRect(0, 0, W, W);
+  c.fillStyle = 'rgba(0,20,40,.6)'; c.beginPath(); c.arc(60, 60, R, 0, 7); c.fill();
+  c.strokeStyle = 'rgba(51,242,255,.5)'; c.lineWidth = 1.5; c.beginPath(); c.arc(60, 60, R, 0, 7); c.stroke();
+  c.beginPath(); c.arc(60, 60, R / 2, 0, 7); c.stroke();
+  c.fillStyle = '#33f2ff'; c.beginPath(); c.moveTo(60, 52); c.lineTo(55, 64); c.lineTo(65, 64); c.fill();
+  if (cls.id === 'Hacker' && t < G.abilityUntil) { c.fillStyle = '#33f2ff'; c.font = 'bold 11px sans-serif'; c.fillText('JAMMED', 37, 100); }
+  const yaw = Math.atan2(camDir.x, camDir.z);
+  G.radarPings = G.radarPings.filter(p => p.until > t && G.drones.includes(p.d));
+  for (const d of G.drones) {
+    const dx = d.g.position.x - camPos.x, dz = d.g.position.z - camPos.z;
+    const ang = Math.atan2(dx, dz) - yaw, dist = Math.min(range, Math.hypot(dx, dz)) / range * R;
+    const x = 60 - Math.sin(ang) * dist, y = 60 - Math.cos(ang) * dist;
+    const ping = G.radarPings.some(p => p.d === d);
+    c.fillStyle = d.boss ? '#ff33aa' : '#ff3344'; c.beginPath(); c.arc(x, y, ping ? 6 : d.boss ? 5 : 3.5, 0, 7); c.fill();
+  }
+  for (const p of G.powerups) {
+    const dx = p.m.position.x - camPos.x, dz = p.m.position.z - camPos.z;
+    const ang = Math.atan2(dx, dz) - yaw, dist = Math.min(range, Math.hypot(dx, dz)) / range * R;
+    c.fillStyle = '#ffd91a'; c.fillRect(60 - Math.sin(ang) * dist - 3, 60 - Math.cos(ang) * dist - 3, 6, 6);
+  }
+}
+function hitMarkerBlock() { banner('SHIELD BLOCK'); sfx.hit(); }
+
 function reload() { const g = gun(); if (!G.reloadEnd && G.ammo[G.gun] < g.magazine) { G.reloadEnd = now() + g.reloadTime; sfx.reload(); } }
 function selectGun(i) { G.gun = (i + GUNS.length) % GUNS.length; G.reloadEnd = 0; localStorage.nr_gun = G.gun; gunGlowMat.color.set(gun().color); sfx.reload(); }
 
 // ---------------- Power-ups ----------------
 function spawnPower() {
-  const kinds = [['+50 HP', 0x33ff4d], ['AMMO FULL', 0xffd91a], ['+30 SHIELD', 0xff33ff]];
-  const k = Math.floor(Math.random() * 3);
+  const kinds = [['+50 HP', 0x33ff4d], ['AMMO FULL', 0xffd91a], ['+30 SHIELD', 0xff33ff], ['DOUBLE DAMAGE 10s', 0xff3333], ['UNLIMITED AMMO 10s', 0x33aaff]];
+  const k = Math.floor(Math.random() * kinds.length);
   const m = new THREE.Mesh(new THREE.BoxGeometry(.2, .2, .2), new THREE.MeshBasicMaterial({ color: kinds[k][1] }));
   const fwd = camDir.clone(); fwd.y = 0; fwd.normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), (Math.random() - .5) * 2.4);
   m.position.copy(camPos).addScaledVector(fwd, 1.5 + Math.random() * 1.5);
@@ -266,7 +367,8 @@ function updatePowerups(dt) {
     const near = Math.hypot(dx, dz) < (mode === 'practice' ? 2.5 : 1.0);
     if ((near && !G.dead) || t - p.born > 30) {
       if (near) {
-        if (p.k === 0) G.hp = Math.min(G.maxHp, G.hp + 50); else if (p.k === 1) { G.ammo[G.gun] = gun().magazine; G.reloadEnd = 0; } else G.hp = Math.min(G.maxHp, G.hp + 30);
+        const t2 = now();
+        if (p.k === 0) G.hp = Math.min(G.maxHp, G.hp + 50); else if (p.k === 1) { G.ammo[G.gun] = gun().magazine; G.reloadEnd = 0; } else if (p.k === 2) G.shield = Math.min(60, G.shield + 30); else if (p.k === 3) G.dblUntil = t2 + 10; else { G.infUntil = t2 + 10; G.ammo[G.gun] = gun().magazine; G.reloadEnd = 0; }
         banner(p.label); vibrate(80); sfx.power();
       }
       scene.remove(p.m); return false;
@@ -281,13 +383,22 @@ function hitMarker(kill) { const h = $('hitmark'); h.className = kill ? 'show ki
 function banner(text) { $('banner').textContent = text; G.bannerUntil = now() + 2; }
 function updateHud(dt) {
   const t = now(), g = gun();
-  $('hpFill').style.width = G.hp + '%';
+  $('hpFill').style.width = (100 * G.hp / G.maxHp) + '%';
+  $('shieldFill').style.width = (100 * G.shield / 60) + '%';
+  const ab = $('ability'), left = G.abilityReady - t;
+  ab.textContent = left > 0 ? cls.ability + ' ' + Math.ceil(left) : cls.ability; ab.classList.toggle('cool', left > 0); ab.classList.toggle('active', t < G.abilityUntil);
+  $('strike').classList.toggle('hidden', !G.strikeReady);
+  $('wallBtn').textContent = 'WALL x' + G.wallsLeft;
+  const fx = []; if (t < G.dblUntil) fx.push('2x DAMAGE ' + Math.ceil(G.dblUntil - t)); if (t < G.infUntil) fx.push('UNLIMITED AMMO ' + Math.ceil(G.infUntil - t)); if (t < G.abilityUntil) fx.push(cls.ability + ' ' + Math.ceil(G.abilityUntil - t));
+  $('effects').textContent = fx.join('  |  ');
+  drawRadar();
+  if (mode === 'practice') { const z = cls.id === 'Sniper' && t < G.abilityUntil ? 35 : 70; if (camera.fov !== z) { camera.fov = z; camera.updateProjectionMatrix(); } }
   $('hpFill').style.background = G.hp > 50 ? '#33ff66' : G.hp > 25 ? '#ffcc33' : '#ff3344';
-  $('hpText').textContent = G.hp + ' HP';
+  $('hpText').textContent = G.hp + ' HP' + (G.shield ? '  +' + G.shield : '');
   $('score').textContent = 'SCORE ' + G.score;
   $('wave').textContent = 'WAVE ' + G.wave + '  KILLS ' + G.kills;
   $('gunName').textContent = `${G.gun + 1}/${GUNS.length}  ${g.type} - ${g.name}`;
-  $('ammo').textContent = G.reloadEnd ? 'RELOADING ' + Math.round(100 * (1 - (G.reloadEnd - t) / g.reloadTime)) + '%' : `${G.ammo[G.gun]} / ${g.magazine}`;
+  $('ammo').textContent = t < G.infUntil ? '∞' : G.reloadEnd ? 'RELOADING ' + Math.round(100 * (1 - (G.reloadEnd - t) / g.reloadTime)) + '%' : `${G.ammo[G.gun]} / ${g.magazine}`;
   $('banner').style.display = t < G.bannerUntil ? 'block' : 'none';
   $('hint').style.display = (mode === 'ar' && floorY === null && t - G.started < 15) ? 'block' : 'none';
   for (const id of ['flash', 'dmg']) { const el = $(id); const o = +el.style.opacity || 0; if (o > 0) el.style.opacity = Math.max(0, o - dt * (id === 'flash' ? 10 : 2.5)); }
@@ -302,6 +413,9 @@ function hold(el) {
 }
 hold($('fire')); hold($('fire2'));
 $('reload').onclick = reload;
+$('ability').onclick = useAbility;
+$('strike').onclick = airstrike;
+$('wallBtn').onclick = placeWall;
 $('prev').onclick = () => selectGun(G.gun - 1);
 $('next').onclick = () => selectGun(G.gun + 1);
 // AR me button dabane pe "select" event na chale
@@ -323,6 +437,23 @@ $('night').onclick = () => { S.night = !S.night; renderSettings(); };
 $('btnSettings').onclick = () => { G.trigger = false; $('settings').classList.toggle('hidden'); };
 $('closeSettings').onclick = () => $('settings').classList.add('hidden');
 renderSettings();
+
+function renderClasses() {
+  const box = $('classes'); box.innerHTML = '';
+  CLASSES.forEach((c, i) => {
+    const b = document.createElement('button'); b.className = 'cls' + (c === cls ? ' on' : '');
+    const n = document.createElement('b'); n.textContent = c.id;
+    const d = document.createElement('small'); d.textContent = c.hp + ' HP · ' + c.ability;
+    b.append(n, d); b.onclick = () => { cls = c; localStorage.nr_class = i; renderClasses(); };
+    box.append(b);
+  });
+  $('classDesc').textContent = cls.ability + ': ' + cls.desc;
+}
+function renderProfile() {
+  const xp = +(localStorage.nr_xp || 0), lvl = Math.floor(Math.sqrt(xp / 50)) + 1;
+  $('profile').textContent = `Level ${lvl} · ${xp} XP · Best score ${localStorage.nr_best || 0}`;
+}
+renderClasses(); renderProfile();
 
 // ---------------- AR (WebXR) ----------------
 let hitSource = null;
@@ -357,7 +488,8 @@ $('btnExit').onclick = () => { const s = renderer.xr.getSession(); if (s) s.end(
 function startGame(m) {
   initAudio(); gunModel.visible = true; gunGlowMat.color.set(gun().color);
   mode = m; floorY = null;
-  Object.assign(G, { hp: 100, dead: false, score: 0, kills: 0, wave: 1, killsThisWave: 0, reloadEnd: 0, trigger: false, started: now(), nextSpawn: now() + 3, nextPower: now() + 15 });
+  for (const w of G.walls) scene.remove(w.m);
+  Object.assign(G, { maxHp: cls.hp, hp: cls.hp, shield: 0, abilityReady: 0, abilityUntil: 0, dblUntil: 0, infUntil: 0, streak: 0, strikeReady: false, walls: [], wallsLeft: 2, dead: false, score: 0, kills: 0, wave: 1, killsThisWave: 0, reloadEnd: 0, trigger: false, started: now(), nextSpawn: now() + 3, nextPower: now() + 15 });
   $('start').classList.add('hidden'); hud.classList.remove('hidden'); hud.classList.add('playing');
   if (m === 'practice' && document.documentElement.requestFullscreen && matchMedia('(pointer: coarse)').matches)
     document.documentElement.requestFullscreen().then(() => screen.orientation?.lock?.('landscape')).catch(() => {}); $('dead').classList.add('hidden');
@@ -375,7 +507,8 @@ function startGame(m) {
   banner('WAVE 1');
 }
 function exitGame() {
-  for (const d of G.drones) scene.remove(d.g); for (const p of G.powerups) scene.remove(p.m);
+  for (const d of G.drones) scene.remove(d.g); for (const p of G.powerups) scene.remove(p.m); for (const w of G.walls) scene.remove(w.m); G.walls = [];
+  camera.fov = 70; camera.updateProjectionMatrix(); renderProfile();
   G.drones = []; G.powerups = [];
   if (practiceWorld) { scene.remove(practiceWorld); practiceWorld = null; scene.fog = null; }
   gunModel.visible = false;
@@ -410,7 +543,7 @@ renderer.setAnimationLoop((time, frame) => {
         if (y < camPos.y - 0.5) floorY = floorY === null ? y : Math.min(floorY, y); // sabse neeche wali surface = floor
       }
     }
-    if (G.dead && t >= G.respawnAt) { G.dead = false; G.hp = G.maxHp; $('dead').classList.add('hidden'); if (navigator.vibrate) navigator.vibrate(0); }
+    if (G.dead && t >= G.respawnAt) { G.dead = false; G.hp = G.maxHp; G.shield = 0; $('dead').classList.add('hidden'); if (navigator.vibrate) navigator.vibrate(0); }
     if (G.reloadEnd && t >= G.reloadEnd) { G.reloadEnd = 0; G.ammo[G.gun] = gun().magazine; }
     if (G.trigger) tryFire();
     recoil = Math.max(0, recoil - dt * 12);
