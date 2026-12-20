@@ -11,7 +11,7 @@ export class Net {
   _open(id) {
     return new Promise((res, rej) => {
       const p = new Peer(id, { debug: 0 });
-      const t = setTimeout(() => rej(new Error('Server se connect nahi hua')), 15000);
+      const t = setTimeout(() => rej(new Error('Could not connect to the server')), 15000);
       p.on('open', (x) => { clearTimeout(t); this.id = x; res(x); });
       p.on('error', (e) => { clearTimeout(t); rej(e); this.on.error?.(e); });
       p.on('connection', (c) => this._setup(c));
@@ -26,14 +26,14 @@ export class Net {
       try { await this._open(PREFIX + this.code); return this.code; }
       catch (e) { if (e.type !== 'unavailable-id') throw e; this.peer?.destroy(); }
     }
-    throw new Error('Room nahi bana, dobara try karo');
+    throw new Error('Could not create room, please try again');
   }
   async join(code) {
     this.code = code.toUpperCase().trim();
     await this._open(undefined);
     return new Promise((res, rej) => {
       const c = this.peer.connect(PREFIX + this.code, { reliable: true });
-      const t = setTimeout(() => rej(new Error('Room nahi mila. Code check karo, host ka game khula hona chahiye.')), 12000);
+      const t = setTimeout(() => rej(new Error('Room not found. Check the code; the host must keep the game open.')), 12000);
       this.hostConn = c; this._setup(c, () => { clearTimeout(t); res(); });
     });
   }

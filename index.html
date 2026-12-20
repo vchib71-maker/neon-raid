@@ -15,53 +15,53 @@
 <!-- Start screen -->
 <div id="start" class="screen">
   <h1>NEON <span>RAID</span></h1>
-  <p class="tag">AR laser tag. Aapka phone hi aapki gun hai.</p>
-  <p class="tag" style="color:#ffcc33">Phone ko tircha (landscape) pakad ke khelo</p>
+  <p class="tag">AR laser tag. Your phone is your blaster.</p>
+  <p class="tag" style="color:#ffcc33">Hold your phone sideways (landscape) to play</p>
   <div id="profile" class="note"></div>
-  <div class="label">Apni class choose karo</div>
+  <div class="label">Choose your class</div>
   <div id="classes"></div>
   <div id="classDesc" class="note"></div>
-  <button id="btnAR" class="big">AR ME KHELO</button>
-  <button id="btnPractice" class="big ghost">Bina AR practice (laptop/test)</button>
+  <button id="btnAR" class="big">PLAY IN AR</button>
+  <button id="btnPractice" class="big ghost">Practice without AR</button>
   <div class="mpbox">
-    <div class="label">DOSTON KE SAATH</div>
-    <input id="pname" maxlength="20" placeholder="Player name (8 se 20 letters)">
-    <button id="btnCreate" class="big">ROOM BANAO</button>
+    <div class="label">PLAY WITH FRIENDS</div>
+    <input id="pname" maxlength="20" placeholder="Player name (8 to 20 characters)">
+    <button id="btnCreate" class="big">CREATE ROOM</button>
     <div class="joinrow"><input id="joinCode" maxlength="6" placeholder="ROOM CODE"><button id="btnJoin" class="big">JOIN</button></div>
     <div id="mpNote" class="note"></div>
   </div>
   <p id="arNote" class="note"></p>
   <ul class="rules hide-small">
-    <li>Room me jagah khaali karo, cheezon se door raho.</li>
-    <li>Phone ko dheere ghumao taaki floor scan ho.</li>
-    <li>Drones ko crosshair me laao aur FIRE dabao.</li>
+    <li>Clear some space and stay away from furniture.</li>
+    <li>Move your phone slowly so the floor gets scanned.</li>
+    <li>Put drones in the crosshair and press FIRE.</li>
   </ul>
 </div>
 
 <!-- Lobby -->
 <div id="lobby" class="screen hidden">
   <h2>ROOM <span id="lCode"></span></h2>
-  <button id="btnShare" class="big">WHATSAPP PE INVITE BHEJO</button>
+  <button id="btnShare" class="big">INVITE ON WHATSAPP</button>
   <div id="lLink" class="note"></div>
   <div class="label">Mode</div>
   <div class="seg"><button id="mFFA">FREE FOR ALL</button><button id="mTeam">TEAM BATTLE</button></div>
   <div class="label">Players</div>
   <div id="lPlayers"></div>
   <div class="seg"><button id="tRed">RED TEAM</button><button id="tBlue">BLUE TEAM</button></div>
-  <p class="note">Start se pehle: sab log ek hi jagah khade ho, ek hi deewar ki taraf phone karo. Phir match shuru hone pe READY dabao, aur phir apni jagah pe faila jao.</p>
-  <button id="btnStart" class="big">MATCH START (host)</button>
-  <button id="btnLeave" class="big ghost">ROOM CHHODO</button>
+  <p class="note">Before starting: everyone stands at the same spot and points their phone at the same wall. When the match starts press READY, then spread out.</p>
+  <button id="btnStart" class="big">START MATCH</button>
+  <button id="btnLeave" class="big ghost">LEAVE ROOM</button>
 </div>
 <div id="ready" class="screen hidden">
-  <h2>MATCH SHURU!</h2>
-  <p>Sab ek jagah, ek hi deewar ki taraf phone karke</p>
+  <h2>MATCH STARTING!</h2>
+  <p>Stand together and point your phones at the same wall</p>
   <button id="btnReadyAR" class="big">READY (AR)</button>
-  <button id="btnReadyPr" class="big ghost">READY (bina AR)</button>
+  <button id="btnReadyPr" class="big ghost">READY (no AR)</button>
 </div>
 <div id="results" class="screen hidden">
-  <h2 id="rTitle">MATCH KHATAM</h2>
+  <h2 id="rTitle">MATCH OVER</h2>
   <div id="rTable"></div>
-  <button id="btnBackLobby" class="big">LOBBY ME WAPAS</button>
+  <button id="btnBackLobby" class="big">BACK TO LOBBY</button>
 </div>
 
 <!-- In-game HUD (AR ke upar dikhta hai) -->
@@ -77,7 +77,7 @@
   <div id="cross"><i class="h"></i><i class="v"></i><b></b></div>
   <div id="hitmark"><i></i><i></i><i></i><i></i></div>
   <div id="banner"></div>
-  <div id="hint">Phone ko dheere dheere ghumao, floor scan ho raha hai</div>
+  <div id="hint">Move your phone slowly, scanning the floor</div>
   <div id="gunBar">
     <button id="prev" class="sq">&lt;</button>
     <div id="gunInfo"><div id="gunName"></div><div id="ammo"></div></div>
@@ -92,8 +92,8 @@
   <div id="killfeed"></div>
   <button id="fire" class="fire">FIRE</button>
   <button id="fire2" class="fire small">FIRE</button>
-  <div id="rotate"><div class="icon">📱</div><div>Phone ko tircha (landscape) karo</div><div style="font-size:15px;opacity:.8">Gun ki tarah dono haath se pakdo</div></div>
-  <div id="dead" class="hidden"><div>AAP MAR GAYE!</div><div id="respawn"></div></div>
+  <div id="rotate"><div class="icon">📱</div><div>Turn your phone sideways (landscape)</div><div style="font-size:15px;opacity:.8">Hold it with both hands like a blaster</div></div>
+  <div id="dead" class="hidden"><div>YOU WERE ELIMINATED!</div><div id="respawn"></div></div>
 
   <div id="settings" class="hidden">
     <h2>SETTINGS</h2>

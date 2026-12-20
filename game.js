@@ -71,12 +71,12 @@ let floorY = null; // AR me mila floor ka height
 
 // ---------------- Game state ----------------
 const CLASSES = [
-  { id: 'Assault', hp: 100, ability: 'RAGE', cd: 30, dur: 8, desc: '8 sec double fire speed' },
-  { id: 'Tank', hp: 150, ability: 'SHIELD', cd: 35, dur: 5, desc: '5 sec koi damage nahi' },
-  { id: 'Sniper', hp: 80, ability: 'FOCUS', cd: 30, dur: 8, desc: '8 sec zoom + 2x damage' },
-  { id: 'Medic', hp: 90, ability: 'HEAL', cd: 30, dur: 0, desc: '+40 HP turant' },
-  { id: 'Hacker', hp: 90, ability: 'JAMMER', cd: 40, dur: 6, desc: '6 sec dushman goli nahi chala sakte' },
-  { id: 'Scout', hp: 70, ability: 'GHOST', cd: 35, dur: 5, desc: '5 sec dushman ko dikhoge nahi' },
+  { id: 'Assault', hp: 100, ability: 'RAGE', cd: 30, dur: 8, desc: 'Double fire rate for 8 sec' },
+  { id: 'Tank', hp: 150, ability: 'SHIELD', cd: 35, dur: 5, desc: 'No damage for 5 sec' },
+  { id: 'Sniper', hp: 80, ability: 'FOCUS', cd: 30, dur: 8, desc: 'Zoom + 2x damage for 8 sec' },
+  { id: 'Medic', hp: 90, ability: 'HEAL', cd: 30, dur: 0, desc: 'Instantly heal +40 HP' },
+  { id: 'Hacker', hp: 90, ability: 'JAMMER', cd: 40, dur: 6, desc: 'Enemies can\'t shoot for 6 sec' },
+  { id: 'Scout', hp: 70, ability: 'GHOST', cd: 35, dur: 5, desc: 'Invisible to enemies for 5 sec' },
 ];
 let cls = CLASSES[Math.min(+(localStorage.nr_class ?? 0), CLASSES.length - 1)];
 const G = {
@@ -211,7 +211,7 @@ function damageDrone(d, amount, point) {
     if (G.streak >= 5 && !G.strikeReady) { G.strikeReady = true; banner('AIRSTRIKE READY!'); sfx.wave(); }
     if (G.killsThisWave >= 4 + G.wave * 2) {
       G.killsThisWave = 0; G.wave++; banner('WAVE ' + G.wave); sfx.wave();
-      if (G.wave % 5 === 0) { banner('BOSS AA GAYA!'); makeDrone(pickSpawn(true), true); }
+      if (G.wave % 5 === 0) { banner('BOSS INCOMING!'); makeDrone(pickSpawn(true), true); }
     }
   }
 }
@@ -275,7 +275,7 @@ function applyHit(g, d, point) {
 const wallMat = new THREE.MeshBasicMaterial({ color: 0x33f2ff, transparent: true, opacity: .28, side: THREE.DoubleSide, depthWrite: false });
 const wallEdgeMat = new THREE.LineBasicMaterial({ color: 0x33f2ff });
 function placeWall() {
-  if (G.wallsLeft <= 0 || G.dead) { banner('Walls khatam'); return; }
+  if (G.wallsLeft <= 0 || G.dead) { banner('NO WALLS LEFT'); return; }
   const fwd = camDir.clone(); fwd.y = 0; if (fwd.lengthSq() < .01) return; fwd.normalize();
   const geo = new THREE.PlaneGeometry(1.4, 1.6);
   const m = new THREE.Mesh(geo, wallMat.clone());
@@ -283,7 +283,7 @@ function placeWall() {
   m.position.copy(camPos).addScaledVector(fwd, 1.4);
   m.position.y = (floorY !== null ? floorY : camPos.y - 1.4) + .8;
   m.lookAt(camPos.x, m.position.y, camPos.z);
-  scene.add(m); G.walls.push({ m, hp: 3 }); G.wallsLeft--; sfx.power(); banner('WALL LAGI (' + G.wallsLeft + ' bachi)');
+  scene.add(m); G.walls.push({ m, hp: 3 }); G.wallsLeft--; sfx.power(); banner('WALL PLACED (' + G.wallsLeft + ' left)');
 }
 const wallRay = new THREE.Raycaster();
 function wallBetween(a, b) {
@@ -294,7 +294,7 @@ function wallBetween(a, b) {
 }
 function hitWall(w, point) {
   splash(point, 0x33f2ff, 15, .04); w.hp--; w.m.material.opacity = .1 + w.hp * .06;
-  if (w.hp <= 0) { ring(w.m.position.clone(), 0x33f2ff, 1.5); scene.remove(w.m); G.walls = G.walls.filter(x => x !== w); banner('WALL TOOT GAYI'); }
+  if (w.hp <= 0) { ring(w.m.position.clone(), 0x33f2ff, 1.5); scene.remove(w.m); G.walls = G.walls.filter(x => x !== w); banner('WALL DESTROYED'); }
 }
 // Airstrike: 5 kills bina mare
 function airstrike() {
@@ -416,7 +416,7 @@ function updateHud(dt) {
   $('banner').style.display = t < G.bannerUntil ? 'block' : 'none';
   $('hint').style.display = (mode === 'ar' && floorY === null && t - G.started < 15) ? 'block' : 'none';
   for (const id of ['flash', 'dmg']) { const el = $(id); const o = +el.style.opacity || 0; if (o > 0) el.style.opacity = Math.max(0, o - dt * (id === 'flash' ? 10 : 2.5)); }
-  if (G.dead) $('respawn').textContent = 'Respawn ' + Math.ceil(G.respawnAt - t) + ' sec me';
+  if (G.dead) $('respawn').textContent = 'Respawning in ' + Math.ceil(G.respawnAt - t) + ' sec';
 }
 
 // ---------------- Controls ----------------
@@ -475,10 +475,13 @@ async function checkAR() {
   const ok = navigator.xr && await navigator.xr.isSessionSupported('immersive-ar').catch(() => false);
   if (!ok) {
     $('btnAR').disabled = true; $('btnAR').style.opacity = .4;
-    $('arNote').textContent = 'Is device/browser pe AR nahi chalta. Android phone pe Chrome me kholo (Google Play Services for AR chahiye). Abhi practice mode chala sakte ho.';
+    $('arNote').textContent = 'AR is not supported here. Open this link in Chrome on an Android phone (needs Google Play Services for AR).';
   }
 }
 checkAR();
+// Phone pe laptop-wala practice button nahi dikhana
+const isPhone = matchMedia('(pointer: coarse)').matches;
+if (isPhone) { $('btnPractice').classList.add('hidden'); if (navigator.xr) $('btnReadyPr').classList.add('hidden'); }
 
 async function startAR(noteEl, mp = false) {
   initAudio();
@@ -493,7 +496,7 @@ async function startAR(noteEl, mp = false) {
     session.addEventListener('end', () => { hitSource = null; exitGame(); });
     startGame('ar', mp);
   } catch (e) {
-    noteEl.textContent = 'AR start nahi hua: ' + e.message;
+    noteEl.textContent = 'Could not start AR: ' + e.message;
   }
 }
 $('btnAR').onclick = () => startAR($('arNote'));
@@ -638,7 +641,7 @@ function renderLobby() {
   const list = $('lPlayers'); list.innerHTML = '';
   for (const p of MP.players.values()) {
     const r = document.createElement('div'); r.className = 'prow ' + (MP.mode === 'team' ? p.team : '');
-    const a = document.createElement('span'); a.textContent = p.name + (p.id === MP.net.id ? ' (aap)' : '') + (p.id.startsWith('neonraid') ? ' ★' : '');
+    const a = document.createElement('span'); a.textContent = p.name + (p.id === MP.net.id ? ' (you)' : '') + (p.id.startsWith('neonraid') ? ' ★' : '');
     const b = document.createElement('span'); b.textContent = p.cls || ''; r.append(a, b); list.append(r);
   }
   $('mFFA').classList.toggle('on', MP.mode === 'ffa'); $('mTeam').classList.toggle('on', MP.mode === 'team');
@@ -649,13 +652,13 @@ function renderLobby() {
 }
 function validName() {
   const n = $('pname').value.trim();
-  if (n.length < 8 || n.length > 20) { $('mpNote').textContent = 'Player name 8 se 20 letters ka hona chahiye.'; return null; }
+  if (n.length < 8 || n.length > 20) { $('mpNote').textContent = 'Player name must be 8 to 20 characters.'; return null; }
   localStorage.nr_name = n; return n;
 }
 function setupNet() {
   const net = new Net(); MP.net = net; MP.players = new Map();
   net.on.msg = handleMsg;
-  net.on.leave = (id) => { if (net.isHost) { MP.players.delete(id); broadcastLobby(); } else if (!net.conns.size) { $('mpNote').textContent = 'Host se connection toot gaya.'; leaveRoom(); } };
+  net.on.leave = (id) => { if (net.isHost) { MP.players.delete(id); broadcastLobby(); } else if (!net.conns.size) { $('mpNote').textContent = 'Lost connection to the host.'; leaveRoom(); } };
   net.on.connect = () => { if (!net.isHost) net.send({ t: 'hello', name: myName(), team: 'red', cls: cls.id }); };
   return net;
 }
@@ -665,7 +668,7 @@ function leaveRoom() {
 }
 $('btnCreate').onclick = async () => {
   if (!validName()) return; initAudio();
-  $('mpNote').textContent = 'Room ban raha hai...';
+  $('mpNote').textContent = 'Creating room...';
   try {
     const net = setupNet(); await net.create();
     MP.players.set(net.id, { id: net.id, name: myName(), team: 'red', cls: cls.id, kills: 0, deaths: 0, score: 0 });
@@ -675,14 +678,14 @@ $('btnCreate').onclick = async () => {
 $('btnJoin').onclick = async () => {
   if (!validName()) return; initAudio();
   const code = $('joinCode').value.trim().toUpperCase();
-  if (code.length !== 6) { $('mpNote').textContent = '6 letter ka room code daalo.'; return; }
-  $('mpNote').textContent = 'Room se jud rahe hain...';
+  if (code.length !== 6) { $('mpNote').textContent = 'Enter the 6-letter room code.'; return; }
+  $('mpNote').textContent = 'Joining room...';
   try { const net = setupNet(); await net.join(code); $('mpNote').textContent = ''; showScreen('lobby'); renderLobby(); }
   catch (e) { $('mpNote').textContent = e.message; MP.net?.close(); MP.net = null; }
 };
 $('btnShare').onclick = () => {
   const link = location.origin + location.pathname + '?room=' + MP.net.code;
-  const text = `Neon Raid AR me mere saath khelo! Room code: ${MP.net.code}\n${link}`;
+  const text = `Play Neon Raid AR with me! Room code: ${MP.net.code}\n${link}`;
   if (navigator.share) navigator.share({ title: 'Neon Raid', text }).catch(() => {});
   else window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
 };
@@ -693,7 +696,7 @@ $('mTeam').onclick = () => {
 function pickTeam(team) { const m = me(); if (!m) return; m.team = team; if (MP.net.isHost) broadcastLobby(); else { MP.net.send({ t: 'team', team }); renderLobby(); } }
 $('tRed').onclick = () => pickTeam('red'); $('tBlue').onclick = () => pickTeam('blue');
 $('btnStart').onclick = () => {
-  if (MP.players.size < 2) { $('lLink').textContent = 'Kam se kam 2 players chahiye. Invite bhejo!'; return; }
+  if (MP.players.size < 2) { $('lLink').textContent = 'You need at least 2 players. Send an invite!'; return; }
   const msg = { t: 'start', mode: MP.mode, dur: 300 }; MP.net.send(msg); handleMsg({ ...msg, from: MP.net.id });
 };
 $('btnLeave').onclick = leaveRoom;
@@ -717,11 +720,11 @@ function updateMP(dt) {
 function endMatch() {
   MP.ended = true;
   const rows = [...MP.players.values()].sort((a, b) => (b.kills || 0) - (a.kills || 0));
-  let title = 'MATCH KHATAM';
+  let title = 'MATCH OVER';
   if (MP.mode === 'team') {
     const sum = (tm) => rows.filter(p => p.team === tm).reduce((s, p) => s + (p.kills || 0), 0);
-    const r = sum('red'), b = sum('blue'); title = r === b ? `DRAW ${r} - ${b}` : (r > b ? 'RED' : 'BLUE') + ` TEAM JEETI  ${Math.max(r, b)} - ${Math.min(r, b)}`;
-  } else if (rows[0]) title = rows[0].name + ' JEETA!';
+    const r = sum('red'), b = sum('blue'); title = r === b ? `DRAW ${r} - ${b}` : (r > b ? 'RED' : 'BLUE') + ` TEAM WINS  ${Math.max(r, b)} - ${Math.min(r, b)}`;
+  } else if (rows[0]) title = rows[0].name + ' WINS!';
   $('rTitle').textContent = title;
   const tb = $('rTable'); tb.innerHTML = '';
   rows.forEach((p, i) => {
@@ -745,7 +748,7 @@ function moveKeys(dt) {
 
 // Invite link se aaye to code pehle se bhara ho
 const roomParam = new URLSearchParams(location.search).get('room');
-if (roomParam) { $('joinCode').value = roomParam.toUpperCase(); $('mpNote').textContent = 'Invite mila! Naam daalo aur JOIN dabao.'; setTimeout(() => $('pname').scrollIntoView({ block: 'center' }), 300); }
+if (roomParam) { $('joinCode').value = roomParam.toUpperCase(); $('mpNote').textContent = 'You got an invite! Enter your name and press JOIN.'; setTimeout(() => $('pname').scrollIntoView({ block: 'center' }), 300); }
 $('pname').value = localStorage.nr_name || '';
 
 // ---------------- Loop ----------------
