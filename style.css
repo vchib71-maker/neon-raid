@@ -46,3 +46,27 @@ h1 span { color: #ff2d6f; text-shadow: 0 0 18px #ff2d6f; }
 #bloods button { height: 64px; border-radius: 12px; border: 3px solid transparent; font-weight: 800; }
 #bloods button.on { border-color: #33f2ff; box-shadow: 0 0 12px #33f2ff; }
 .row { width: 100%; padding: 16px; border-radius: 12px; border: 0; background: #14204a; color: #fff; font-weight: 800; font-size: 16px; }
+#hitmark { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; transform: translate(-50%,-50%) rotate(45deg); opacity: 0; }
+#hitmark.show { opacity: 1; } #hitmark i { position: absolute; background: #fff; box-shadow: 0 0 6px #fff; }
+#hitmark.kill i { background: #ff2d6f; box-shadow: 0 0 10px #ff2d6f; }
+#hitmark i:nth-child(1) { left: 30px; top: 0; width: 4px; height: 18px; } #hitmark i:nth-child(2) { left: 30px; bottom: 0; width: 4px; height: 18px; }
+#hitmark i:nth-child(3) { top: 30px; left: 0; height: 4px; width: 18px; } #hitmark i:nth-child(4) { top: 30px; right: 0; height: 4px; width: 18px; }
+#hud .fire { box-shadow: 0 0 25px rgba(255,45,111,.7); }
+/* Landscape (phone tircha pakad ke) */
+#rotate { position: absolute; inset: 0; background: rgba(5,6,15,.92); display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; font-size: 22px; font-weight: 800; text-align: center; padding: 20px; pointer-events: auto; }
+#rotate .icon { font-size: 70px; animation: rot 1.6s infinite ease-in-out; }
+@keyframes rot { 0%,30% { transform: rotate(0); } 60%,100% { transform: rotate(-90deg); } }
+@media (orientation: portrait) { #hud.playing #rotate { display: flex; } }
+@media (orientation: landscape) {
+  #hpBar { width: 30vw; }
+  #btnSettings { top: 52px; } #btnExit { top: 52px; }
+  #gunBar { bottom: 14px; transform: translateX(-50%) scale(.9); }
+  .fire { width: 120px; height: 120px; bottom: 20px; right: 20px; font-size: 22px; }
+  .fire.small { width: 110px; height: 110px; left: 20px; bottom: 20px; }
+  .big2 { bottom: 155px; right: 24px; }
+  #banner { top: 18%; font-size: 34px; }
+  #hint { top: 66%; }
+  #settings { inset: 4% 15%; }
+  #bloods { grid-template-columns: repeat(6, 1fr); }
+  #bloods button { height: 52px; font-size: 12px; }
+}
