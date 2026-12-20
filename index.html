@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#05060f">
 <title>Neon Raid AR</title>
 <link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
 </script>
@@ -22,12 +23,45 @@
   <div id="classDesc" class="note"></div>
   <button id="btnAR" class="big">AR ME KHELO</button>
   <button id="btnPractice" class="big ghost">Bina AR practice (laptop/test)</button>
+  <div class="mpbox">
+    <div class="label">DOSTON KE SAATH</div>
+    <input id="pname" maxlength="20" placeholder="Player name (8 se 20 letters)">
+    <button id="btnCreate" class="big">ROOM BANAO</button>
+    <div class="joinrow"><input id="joinCode" maxlength="6" placeholder="ROOM CODE"><button id="btnJoin" class="big">JOIN</button></div>
+    <div id="mpNote" class="note"></div>
+  </div>
   <p id="arNote" class="note"></p>
   <ul class="rules hide-small">
     <li>Room me jagah khaali karo, cheezon se door raho.</li>
     <li>Phone ko dheere ghumao taaki floor scan ho.</li>
     <li>Drones ko crosshair me laao aur FIRE dabao.</li>
   </ul>
+</div>
+
+<!-- Lobby -->
+<div id="lobby" class="screen hidden">
+  <h2>ROOM <span id="lCode"></span></h2>
+  <button id="btnShare" class="big">WHATSAPP PE INVITE BHEJO</button>
+  <div id="lLink" class="note"></div>
+  <div class="label">Mode</div>
+  <div class="seg"><button id="mFFA">FREE FOR ALL</button><button id="mTeam">TEAM BATTLE</button></div>
+  <div class="label">Players</div>
+  <div id="lPlayers"></div>
+  <div class="seg"><button id="tRed">RED TEAM</button><button id="tBlue">BLUE TEAM</button></div>
+  <p class="note">Start se pehle: sab log ek hi jagah khade ho, ek hi deewar ki taraf phone karo. Phir match shuru hone pe READY dabao, aur phir apni jagah pe faila jao.</p>
+  <button id="btnStart" class="big">MATCH START (host)</button>
+  <button id="btnLeave" class="big ghost">ROOM CHHODO</button>
+</div>
+<div id="ready" class="screen hidden">
+  <h2>MATCH SHURU!</h2>
+  <p>Sab ek jagah, ek hi deewar ki taraf phone karke</p>
+  <button id="btnReadyAR" class="big">READY (AR)</button>
+  <button id="btnReadyPr" class="big ghost">READY (bina AR)</button>
+</div>
+<div id="results" class="screen hidden">
+  <h2 id="rTitle">MATCH KHATAM</h2>
+  <div id="rTable"></div>
+  <button id="btnBackLobby" class="big">LOBBY ME WAPAS</button>
 </div>
 
 <!-- In-game HUD (AR ke upar dikhta hai) -->
@@ -54,6 +88,8 @@
   <button id="wallBtn" class="pill">WALL x2</button>
   <button id="strike" class="pill hidden">AIRSTRIKE</button>
   <div id="effects"></div>
+  <div id="timer"></div>
+  <div id="killfeed"></div>
   <button id="fire" class="fire">FIRE</button>
   <button id="fire2" class="fire small">FIRE</button>
   <div id="rotate"><div class="icon">📱</div><div>Phone ko tircha (landscape) karo</div><div style="font-size:15px;opacity:.8">Gun ki tarah dono haath se pakdo</div></div>

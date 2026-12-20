@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GUNS } from './guns.js';
 import { initAudio, sfx } from './audio.js';
+import { Net } from './net.js';
 
 // ---------------- Settings ----------------
 const BLOODS = [
@@ -195,7 +196,7 @@ function updateDrones(dt) {
     }
   }
   // spawn
-  if (t > G.nextSpawn && G.drones.length < Math.min(2 + G.wave, 8) && (mode === 'practice' || floorY !== null || t - G.started > 10)) {
+  if (!MP.active && t > G.nextSpawn && G.drones.length < Math.min(2 + G.wave, 8) && (mode === 'practice' || floorY !== null || t - G.started > 10)) {
     G.nextSpawn = t + 2.5; makeDrone(pickSpawn(false), false);
   }
 }
@@ -216,13 +217,14 @@ function damageDrone(d, amount, point) {
 }
 
 // ---------------- Player ----------------
-function takeDamage(n) {
+function takeDamage(n, from = null) {
   if (G.dead) return;
+  if (from) MP.lastHitBy = from;
   if (cls.id === 'Tank' && now() < G.abilityUntil) { hitMarkerBlock(); return; }
   if (G.shield > 0) { const a = Math.min(G.shield, n); G.shield -= a; n -= a; if (n <= 0) { sfx.hit(); return; } }
   G.streak = 0;
   G.hp = Math.max(0, G.hp - n);
-  if (G.hp <= 0) { G.dead = true; G.respawnAt = now() + 5; G.trigger = false; vibrate(5000); sfx.death(); $('dead').classList.remove('hidden'); return; }
+  if (G.hp <= 0) { G.dead = true; G.respawnAt = now() + 5; G.trigger = false; vibrate(5000); sfx.death(); if (MP.active) MP.net.send(onKill({ t: 'kill', killer: MP.lastHitBy, victim: MP.net.id })); $('dead').classList.remove('hidden'); return; }
   vibrate(300); sfx.hurt(); $('dmg').style.opacity = .8;
 }
 
@@ -236,18 +238,23 @@ function tryFire() {
   G.nextShot = t + 1 / (g.fireRate * rage); if (t >= G.infUntil) G.ammo[G.gun]--;
   const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camQuat), up = new THREE.Vector3(0, 1, 0).applyQuaternion(camQuat);
   const muzzle = camPos.clone().addScaledVector(right, .06).addScaledVector(up, -.08).addScaledVector(camDir, .15);
-  const targets = G.drones.map(d => d.g);
+  const targets = G.drones.map(d => d.g).concat(MP.active ? enemyHitboxes() : []);
   for (let p = 0; p < g.pellets; p++) {
     const dir = camDir.clone().applyAxisAngle(up, THREE.MathUtils.degToRad((Math.random() * 2 - 1) * g.spread))
       .applyAxisAngle(right, THREE.MathUtils.degToRad((Math.random() * 2 - 1) * g.spread)).normalize();
     ray.set(camPos, dir); ray.far = g.range;
     const hit = ray.intersectObjects(targets, true)[0];
     let end = camPos.clone().addScaledVector(dir, g.range), drone = null;
-    if (hit) { end = hit.point; let o = hit.object; while (o && !o.userData.drone) o = o.parent; drone = o?.userData.drone; }
+    if (hit) {
+      end = hit.point;
+      if (hit.object.userData.player) { hitPlayer(hit.object.userData.player, g, end); beam(muzzle, end, g.color, .012, .06); continue; }
+      let o = hit.object; while (o && !o.userData.drone) o = o.parent; drone = o?.userData.drone;
+    }
     if (hit || g.special === 'explode') applyHit(g, drone, end);
     beam(muzzle, end, g.color, g.type === 'Sniper' ? .025 : .012, g.type === 'Laser' ? .04 : .06);
   }
   if (S.night) $('flash').style.opacity = .55;
+  if (MP.active) MP.net.send({ t: 'shot', a: muzzle.toArray().map(r2), b: camPos.clone().addScaledVector(camDir, Math.min(g.range, 12)).toArray().map(r2), c: g.color });
   sfx.shoot(g.type); recoil = 1; muzzleGlow.material.color.set(g.color); gunGlowMat.color.set(g.color);
   if (['Shotgun', 'Sniper', 'Launcher'].includes(g.type)) vibrate(40);
   if (G.ammo[G.gun] <= 0) reload();
@@ -466,7 +473,7 @@ async function checkAR() {
 }
 checkAR();
 
-$('btnAR').onclick = async () => {
+async function startAR(noteEl, mp = false) {
   initAudio();
   try {
     const session = await navigator.xr.requestSession('immersive-ar', {
@@ -477,15 +484,17 @@ $('btnAR').onclick = async () => {
     const viewer = await session.requestReferenceSpace('viewer');
     hitSource = await session.requestHitTestSource({ space: viewer, offsetRay: new XRRay(new DOMPoint(0, 0, 0), new DOMPoint(0, -1, -0.5)) });
     session.addEventListener('end', () => { hitSource = null; exitGame(); });
-    startGame('ar');
+    startGame('ar', mp);
   } catch (e) {
-    $('arNote').textContent = 'AR start nahi hua: ' + e.message;
+    noteEl.textContent = 'AR start nahi hua: ' + e.message;
   }
-};
+}
+$('btnAR').onclick = () => startAR($('arNote'));
 $('btnPractice').onclick = () => startGame('practice');
 $('btnExit').onclick = () => { const s = renderer.xr.getSession(); if (s) s.end(); else exitGame(); };
 
-function startGame(m) {
+function startGame(m, mp = false) {
+  MP.active = mp; for (const id of ['lobby', 'ready', 'results']) $(id).classList.add('hidden');
   initAudio(); gunModel.visible = true; gunGlowMat.color.set(gun().color);
   mode = m; floorY = null;
   for (const w of G.walls) scene.remove(w.m);
@@ -504,7 +513,9 @@ function startGame(m) {
     scene.fog = new THREE.Fog(0x05060f, 8, 45); scene.add(practiceWorld);
     floorY = -1.5; camera.position.set(0, 0, 0); camera.rotation.set(0, 0, 0, 'YXZ');
   } else { scene.background = null; scene.fog = null; }
-  banner('WAVE 1');
+  if (mode === 'practice' && mp) camera.position.set((Math.random() - .5) * 6, 0, (Math.random() - .5) * 6);
+  if (mp) { MP.endAt = now() + MP.duration; G.nextSpawn = Infinity; banner(MP.mode === 'team' ? 'TEAM BATTLE!' : 'FREE FOR ALL!'); } else banner('WAVE 1');
+  $('timer').classList.toggle('hidden', !mp);
 }
 function exitGame() {
   for (const d of G.drones) scene.remove(d.g); for (const p of G.powerups) scene.remove(p.m); for (const w of G.walls) scene.remove(w.m); G.walls = [];
@@ -512,7 +523,8 @@ function exitGame() {
   G.drones = []; G.powerups = [];
   if (practiceWorld) { scene.remove(practiceWorld); practiceWorld = null; scene.fog = null; }
   gunModel.visible = false;
-  mode = null; hud.classList.add('hidden'); hud.classList.remove('playing'); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); $('start').classList.remove('hidden'); $('settings').classList.add('hidden');
+  if (MP.active) { MP.active = false; clearAvatars(); if (MP.net) showScreen(MP.ended ? 'results' : 'lobby'); }
+  mode = null; hud.classList.add('hidden'); hud.classList.remove('playing'); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); if (!MP.net) $('start').classList.remove('hidden'); $('settings').classList.add('hidden');
 }
 
 // Practice mode: ungli/mouse se ghumao
@@ -528,6 +540,205 @@ addEventListener('pointermove', (e) => {
 });
 addEventListener('keydown', (e) => { if (e.code === 'Space') G.trigger = true; if (e.code === 'KeyR') reload(); });
 addEventListener('keyup', (e) => { if (e.code === 'Space') G.trigger = false; });
+
+// ---------------- Multiplayer ----------------
+const MP = { net: null, active: false, mode: 'ffa', duration: 300, endAt: 0, players: new Map(), lastHitBy: null, ended: false, lastSend: 0 };
+const r2 = (x) => Math.round(x * 100) / 100;
+const TEAMC = { red: 0xff3344, blue: 0x3388ff, none: 0xffaa33 };
+const myName = () => (localStorage.nr_name || 'Raider');
+function showScreen(id) { for (const s of ['start', 'lobby', 'ready', 'results']) $(s).classList.toggle('hidden', s !== id); }
+function me() { return MP.players.get(MP.net.id); }
+function isEnemy(id) { const p = MP.players.get(id), m = me(); return MP.mode !== 'team' || !p || !m || p.team !== m.team; }
+
+function nameTag(text, color) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
+  x.font = 'bold 34px sans-serif'; x.textAlign = 'center'; x.fillStyle = '#' + color.toString(16).padStart(6, '0');
+  x.shadowColor = '#000'; x.shadowBlur = 6; x.fillText(text.slice(0, 16), 128, 44);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true }));
+  sp.scale.set(.8, .2, 1); return sp;
+}
+function makeAvatar(p) {
+  const color = TEAMC[MP.mode === 'team' ? p.team : 'none'];
+  const g = new THREE.Group();
+  const head = new THREE.Mesh(new THREE.SphereGeometry(.13, 16, 12), new THREE.MeshBasicMaterial({ color }));
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(.18, .14, .9, 14), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .45 }));
+  body.position.y = -.65;
+  const hitbox = new THREE.Mesh(new THREE.CylinderGeometry(.3, .3, 1.6, 8), new THREE.MeshBasicMaterial({ visible: false }));
+  hitbox.position.y = -.6; hitbox.userData.player = p.id;
+  const tag = nameTag(p.name, color); tag.position.y = .38;
+  const hpBg = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x000000, depthTest: false, transparent: true, opacity: .6 })); hpBg.scale.set(.5, .05, 1); hpBg.position.y = .25;
+  const hp = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x33ff66, depthTest: false })); hp.scale.set(.5, .05, 1); hp.position.y = .25;
+  g.add(head, body, hitbox, tag, hpBg, hp, glow(color, .9, .7));
+  scene.add(g); p.avatar = { g, hitbox, hp, target: new THREE.Vector3() };
+}
+function clearAvatars() { for (const p of MP.players.values()) if (p.avatar) { scene.remove(p.avatar.g); p.avatar = null; } }
+function enemyHitboxes() {
+  const out = [];
+  for (const p of MP.players.values()) if (p.avatar && p.id !== MP.net.id && !p.dead && isEnemy(p.id)) out.push(p.avatar.hitbox);
+  return out;
+}
+function hitPlayer(id, g, point) {
+  let dmg = g.damage; const t = now();
+  if (t < G.dblUntil) dmg *= 2; if (cls.id === 'Sniper' && t < G.abilityUntil) dmg *= 2;
+  splash(point, bloodColor(), 14, .04); hitMarker(false); sfx.hit();
+  MP.net.sendTo(id, { t: 'hit', dmg: Math.round(dmg) });
+}
+function onKill(m) {
+  const k = MP.players.get(m.killer), v = MP.players.get(m.victim);
+  if (v) { v.deaths = (v.deaths || 0) + 1; }
+  if (k && m.killer !== m.victim) { k.kills = (k.kills || 0) + 1; k.score = (k.score || 0) + 100; }
+  if (m.killer === MP.net.id) { G.kills++; G.score += 100; hitMarker(true); sfx.kill(); addXP(30); }
+  killFeed(`${k ? k.name : '?'}  ⟶  ${v ? v.name : '?'}`);
+  return m;
+}
+const feed = [];
+function killFeed(text) { feed.unshift(text); feed.length = Math.min(feed.length, 4); $('killfeed').innerHTML = ''; for (const f of feed) { const d = document.createElement('div'); d.textContent = f; $('killfeed').append(d); } }
+
+function handleMsg(m) {
+  switch (m.t) {
+    case 'hello': if (MP.net.isHost) { MP.players.set(m.from, { id: m.from, name: m.name, team: m.team, cls: m.cls, kills: 0, deaths: 0, score: 0 }); broadcastLobby(); } break;
+    case 'lobby':
+      MP.mode = m.mode; MP.players = new Map(m.players.map(p => [p.id, { ...p, avatar: null }])); renderLobby(); break;
+    case 'team': if (MP.net.isHost) { const p = MP.players.get(m.from); if (p) { p.team = m.team; broadcastLobby(); } } break;
+    case 'start':
+      MP.mode = m.mode; MP.duration = m.dur; MP.ended = false;
+      for (const p of MP.players.values()) { p.kills = 0; p.deaths = 0; p.score = 0; p.dead = false; }
+      showScreen('ready'); sfx.wave(); break;
+    case 'state': {
+      const p = MP.players.get(m.from); if (!p || !MP.active) break;
+      if (!p.avatar) makeAvatar(p);
+      p.avatar.target.fromArray(m.p); p.hpv = m.hp; p.dead = m.d;
+      p.avatar.g.visible = !m.d && !m.g; p.avatar.hp.scale.x = .5 * Math.max(0, m.hp) / m.mh; break;
+    }
+    case 'shot': if (MP.active) beam(new THREE.Vector3().fromArray(m.a), new THREE.Vector3().fromArray(m.b), m.c, .012, .07); break;
+    case 'hit':
+      if (!MP.active) break;
+      if (MP.mode === 'team') { const a = MP.players.get(m.from); if (a && me() && a.team === me().team) break; }
+      takeDamage(m.dmg, m.from); break;
+    case 'kill': onKill(m); break;
+    case 'bye': MP.players.delete(m.from); renderLobby(); break;
+  }
+}
+function broadcastLobby() {
+  const msg = { t: 'lobby', mode: MP.mode, players: [...MP.players.values()].map(({ avatar, ...p }) => p) };
+  MP.net.send(msg); renderLobby();
+}
+function renderLobby() {
+  $('lCode').textContent = MP.net.code;
+  const link = location.origin + location.pathname + '?room=' + MP.net.code;
+  $('lLink').textContent = link;
+  const list = $('lPlayers'); list.innerHTML = '';
+  for (const p of MP.players.values()) {
+    const r = document.createElement('div'); r.className = 'prow ' + (MP.mode === 'team' ? p.team : '');
+    const a = document.createElement('span'); a.textContent = p.name + (p.id === MP.net.id ? ' (aap)' : '') + (p.id.startsWith('neonraid') ? ' ★' : '');
+    const b = document.createElement('span'); b.textContent = p.cls || ''; r.append(a, b); list.append(r);
+  }
+  $('mFFA').classList.toggle('on', MP.mode === 'ffa'); $('mTeam').classList.toggle('on', MP.mode === 'team');
+  const m = me(); $('tRed').classList.toggle('on', m?.team === 'red'); $('tBlue').classList.toggle('on', m?.team === 'blue');
+  $('tRed').parentElement.classList.toggle('hidden', MP.mode !== 'team');
+  $('btnStart').classList.toggle('hidden', !MP.net.isHost);
+  $('mFFA').disabled = $('mTeam').disabled = !MP.net.isHost;
+}
+function validName() {
+  const n = $('pname').value.trim();
+  if (n.length < 8 || n.length > 20) { $('mpNote').textContent = 'Player name 8 se 20 letters ka hona chahiye.'; return null; }
+  localStorage.nr_name = n; return n;
+}
+function setupNet() {
+  const net = new Net(); MP.net = net; MP.players = new Map();
+  net.on.msg = handleMsg;
+  net.on.leave = (id) => { if (net.isHost) { MP.players.delete(id); broadcastLobby(); } else if (!net.conns.size) { $('mpNote').textContent = 'Host se connection toot gaya.'; leaveRoom(); } };
+  net.on.connect = () => { if (!net.isHost) net.send({ t: 'hello', name: myName(), team: 'red', cls: cls.id }); };
+  return net;
+}
+function leaveRoom() {
+  if (MP.net) { MP.net.send({ t: 'bye' }); setTimeout(() => { MP.net?.close(); MP.net = null; }, 200); }
+  clearAvatars(); MP.players = new Map(); showScreen('start'); history.replaceState(null, '', location.pathname);
+}
+$('btnCreate').onclick = async () => {
+  if (!validName()) return; initAudio();
+  $('mpNote').textContent = 'Room ban raha hai...';
+  try {
+    const net = setupNet(); await net.create();
+    MP.players.set(net.id, { id: net.id, name: myName(), team: 'red', cls: cls.id, kills: 0, deaths: 0, score: 0 });
+    MP.mode = 'ffa'; $('mpNote').textContent = ''; showScreen('lobby'); broadcastLobby();
+  } catch (e) { $('mpNote').textContent = 'Error: ' + e.message; MP.net = null; }
+};
+$('btnJoin').onclick = async () => {
+  if (!validName()) return; initAudio();
+  const code = $('joinCode').value.trim().toUpperCase();
+  if (code.length !== 6) { $('mpNote').textContent = '6 letter ka room code daalo.'; return; }
+  $('mpNote').textContent = 'Room se jud rahe hain...';
+  try { const net = setupNet(); await net.join(code); $('mpNote').textContent = ''; showScreen('lobby'); renderLobby(); }
+  catch (e) { $('mpNote').textContent = e.message; MP.net?.close(); MP.net = null; }
+};
+$('btnShare').onclick = () => {
+  const link = location.origin + location.pathname + '?room=' + MP.net.code;
+  const text = `Neon Raid AR me mere saath khelo! Room code: ${MP.net.code}\n${link}`;
+  if (navigator.share) navigator.share({ title: 'Neon Raid', text }).catch(() => {});
+  else window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
+};
+$('mFFA').onclick = () => { MP.mode = 'ffa'; broadcastLobby(); };
+$('mTeam').onclick = () => {
+  MP.mode = 'team'; let i = 0; for (const p of MP.players.values()) p.team = i++ % 2 ? 'blue' : 'red'; broadcastLobby();
+};
+function pickTeam(team) { const m = me(); if (!m) return; m.team = team; if (MP.net.isHost) broadcastLobby(); else { MP.net.send({ t: 'team', team }); renderLobby(); } }
+$('tRed').onclick = () => pickTeam('red'); $('tBlue').onclick = () => pickTeam('blue');
+$('btnStart').onclick = () => {
+  if (MP.players.size < 2) { $('lLink').textContent = 'Kam se kam 2 players chahiye. Invite bhejo!'; return; }
+  const msg = { t: 'start', mode: MP.mode, dur: 300 }; MP.net.send(msg); handleMsg({ ...msg, from: MP.net.id });
+};
+$('btnLeave').onclick = leaveRoom;
+$('btnReadyAR').onclick = () => startAR($('btnReadyAR'), true);
+$('btnReadyPr').onclick = () => { showScreen(null); startGame('practice', true); };
+$('btnBackLobby').onclick = () => { MP.ended = false; showScreen('lobby'); renderLobby(); };
+if (!navigator.xr) $('btnReadyAR').classList.add('hidden');
+
+function updateMP(dt) {
+  const t = now();
+  if (t - MP.lastSend > .1) {
+    MP.lastSend = t;
+    const ghost = cls.id === 'Scout' && t < G.abilityUntil;
+    MP.net.send({ t: 'state', p: camPos.toArray().map(r2), hp: G.hp, mh: G.maxHp, d: G.dead, g: ghost });
+  }
+  for (const p of MP.players.values()) if (p.avatar) { p.avatar.g.position.lerp(p.avatar.target, Math.min(1, dt * 12)); }
+  const left = Math.max(0, MP.endAt - t);
+  $('timer').textContent = Math.floor(left / 60) + ':' + String(Math.floor(left % 60)).padStart(2, '0');
+  if (left <= 0 && !MP.ended) endMatch();
+}
+function endMatch() {
+  MP.ended = true;
+  const rows = [...MP.players.values()].sort((a, b) => (b.kills || 0) - (a.kills || 0));
+  let title = 'MATCH KHATAM';
+  if (MP.mode === 'team') {
+    const sum = (tm) => rows.filter(p => p.team === tm).reduce((s, p) => s + (p.kills || 0), 0);
+    const r = sum('red'), b = sum('blue'); title = r === b ? `DRAW ${r} - ${b}` : (r > b ? 'RED' : 'BLUE') + ` TEAM JEETI  ${Math.max(r, b)} - ${Math.min(r, b)}`;
+  } else if (rows[0]) title = rows[0].name + ' JEETA!';
+  $('rTitle').textContent = title;
+  const tb = $('rTable'); tb.innerHTML = '';
+  rows.forEach((p, i) => {
+    const r = document.createElement('div'); r.className = 'prow ' + (MP.mode === 'team' ? p.team : '');
+    const a = document.createElement('span'); a.textContent = `${i + 1}. ${p.name}`;
+    const b = document.createElement('span'); b.textContent = `${p.kills || 0} kills / ${p.deaths || 0} deaths`;
+    r.append(a, b); tb.append(r);
+  });
+  addXP(50);
+  const s = renderer.xr.getSession(); if (s) s.end(); else exitGame();
+}
+
+// Laptop pe chalne ke liye WASD
+const keys = {};
+addEventListener('keydown', (e) => keys[e.code] = true); addEventListener('keyup', (e) => keys[e.code] = false);
+function moveKeys(dt) {
+  const f = new THREE.Vector3(camDir.x, 0, camDir.z).normalize(), r = new THREE.Vector3(-f.z, 0, f.x), v = new THREE.Vector3();
+  if (keys.KeyW) v.add(f); if (keys.KeyS) v.sub(f); if (keys.KeyD) v.add(r); if (keys.KeyA) v.sub(r);
+  if (v.lengthSq()) camera.position.addScaledVector(v.normalize(), dt * 2.5);
+}
+
+// Invite link se aaye to code pehle se bhara ho
+const roomParam = new URLSearchParams(location.search).get('room');
+if (roomParam) { $('joinCode').value = roomParam.toUpperCase(); $('mpNote').textContent = 'Invite mila! Naam daalo aur JOIN dabao.'; setTimeout(() => $('pname').scrollIntoView({ block: 'center' }), 300); }
+$('pname').value = localStorage.nr_name || '';
 
 // ---------------- Loop ----------------
 let last = now();
@@ -549,6 +760,8 @@ renderer.setAnimationLoop((time, frame) => {
     recoil = Math.max(0, recoil - dt * 12);
     gunModel.position.set(.16, -.13 + (G.reloadEnd ? -.06 : 0), -.38 + recoil * .03); gunModel.rotation.x = recoil * .25;
     muzzleGlow.material.opacity = recoil;
+    if (MP.active) updateMP(dt);
+    if (mode === 'practice') moveKeys(dt);
     updateDrones(dt); updatePowerups(dt); updateFx(dt); updateHud(dt);
   }
   renderer.render(scene, camera);

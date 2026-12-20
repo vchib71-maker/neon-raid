@@ -92,3 +92,16 @@ h1 span { color: #ff2d6f; text-shadow: 0 0 18px #ff2d6f; }
   #classes { grid-template-columns: repeat(6, 1fr); width: 94vw; }
   .hide-small { display: none; }
 }
+.mpbox { width: min(420px, 94vw); display: flex; flex-direction: column; gap: 8px; align-items: center; border: 1px solid #22335f; border-radius: 16px; padding: 12px; background: rgba(10,16,40,.6); }
+input { width: 100%; padding: 14px; border-radius: 12px; border: 2px solid #22335f; background: #0b1230; color: #fff; font-size: 16px; font-weight: 700; text-align: center; user-select: text; }
+.joinrow { display: flex; gap: 8px; width: 100%; } .joinrow input { flex: 1; text-transform: uppercase; letter-spacing: 3px; } .joinrow .big { width: auto; }
+#lobby h2, #ready h2, #results h2 { margin: 0; color: #33f2ff; font-size: 30px; } #lCode { color: #ff2d6f; letter-spacing: 4px; }
+#lobby, #results { justify-content: flex-start; overflow-y: auto; }
+.seg { display: flex; gap: 8px; width: min(420px, 94vw); } .seg button { flex: 1; padding: 12px; border-radius: 10px; border: 2px solid #22335f; background: #101a3d; color: #fff; font-weight: 800; }
+.seg button.on { border-color: #33f2ff; box-shadow: 0 0 10px #33f2ff; }
+#tRed.on { border-color: #ff3344; box-shadow: 0 0 10px #ff3344; } #tBlue.on { border-color: #3388ff; box-shadow: 0 0 10px #3388ff; }
+#lPlayers, #rTable { width: min(420px, 94vw); display: flex; flex-direction: column; gap: 6px; }
+.prow { display: flex; justify-content: space-between; padding: 10px 14px; border-radius: 10px; background: #101a3d; font-weight: 700; border-left: 6px solid #888; }
+.prow.red { border-left-color: #ff3344; } .prow.blue { border-left-color: #3388ff; }
+#timer { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); font-size: 22px; font-weight: 900; text-shadow: 0 0 6px #000; }
+#killfeed { position: absolute; top: 120px; right: 14px; text-align: right; font-size: 13px; font-weight: 700; text-shadow: 0 0 6px #000; }
