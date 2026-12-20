@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { GUNS } from './guns.js';
-import { initAudio, sfx } from './audio.js';
-import { Net } from './net.js';
+import { GUNS } from './guns.js?v=7';
+import { initAudio, sfx } from './audio.js?v=7';
+import { Net } from './net.js?v=7';
 
 // ---------------- Settings ----------------
 const BLOODS = [
