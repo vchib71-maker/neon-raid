@@ -344,6 +344,13 @@ function drawRadar() {
     const ping = G.radarPings.some(p => p.d === d);
     c.fillStyle = d.boss ? '#ff33aa' : '#ff3344'; c.beginPath(); c.arc(x, y, ping ? 6 : d.boss ? 5 : 3.5, 0, 7); c.fill();
   }
+  if (MP.active) for (const pl of MP.players.values()) {
+    if (!pl.avatar || pl.id === MP.net.id || pl.dead) continue;
+    const enemy = isEnemy(pl.id); if (enemy && !(pl.pingUntil > t)) continue;
+    const pp = pl.avatar.g.position, dx = pp.x - camPos.x, dz = pp.z - camPos.z;
+    const ang = Math.atan2(dx, dz) - yaw, dist = Math.min(range, Math.hypot(dx, dz)) / range * R;
+    c.fillStyle = enemy ? '#ff3344' : '#33ff66'; c.beginPath(); c.arc(60 - Math.sin(ang) * dist, 60 - Math.cos(ang) * dist, 5, 0, 7); c.fill();
+  }
   for (const p of G.powerups) {
     const dx = p.m.position.x - camPos.x, dz = p.m.position.z - camPos.z;
     const ang = Math.atan2(dx, dz) - yaw, dist = Math.min(range, Math.hypot(dx, dz)) / range * R;
@@ -610,7 +617,8 @@ function handleMsg(m) {
       p.avatar.target.fromArray(m.p); p.hpv = m.hp; p.dead = m.d;
       p.avatar.g.visible = !m.d && !m.g; p.avatar.hp.scale.x = .5 * Math.max(0, m.hp) / m.mh; break;
     }
-    case 'shot': if (MP.active) beam(new THREE.Vector3().fromArray(m.a), new THREE.Vector3().fromArray(m.b), m.c, .012, .07); break;
+    case 'shot': { const sp = MP.players.get(m.from); if (sp) sp.pingUntil = now() + 1; }
+      if (MP.active) beam(new THREE.Vector3().fromArray(m.a), new THREE.Vector3().fromArray(m.b), m.c, .012, .07); break;
     case 'hit':
       if (!MP.active) break;
       if (MP.mode === 'team') { const a = MP.players.get(m.from); if (a && me() && a.team === me().team) break; }
